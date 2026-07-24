@@ -108,10 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         mainItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        if let button = mainItem.button {
-            button.image = NSImage(systemSymbolName: "bell.badge",
-                                   accessibilityDescription: "Dock Notifications")
-        }
+        mainItem.button?.image = Self.menuBarIcon()
 
         // React the instant the user changes Accessibility settings, rather than
         // waiting for the next refresh tick.
@@ -146,6 +143,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, _ in
             DispatchQueue.main.async { NSApp.terminate(nil) }
         }
+    }
+
+    /// The DockNotify app icon, sized for the menu bar. Falls back to the app's
+    /// bundle icon, then to an SF Symbol bell if neither is available.
+    private static func menuBarIcon() -> NSImage? {
+        let base: NSImage?
+        if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns") {
+            base = NSImage(contentsOf: url)
+        } else {
+            base = NSApp.applicationIconImage
+        }
+        guard let icon = base else {
+            return NSImage(systemSymbolName: "bell.badge", accessibilityDescription: "Dock Notifications")
+        }
+        let sized = icon.resized(to: NSSize(width: 18, height: 18))
+        sized.isTemplate = false   // keep the icon's own colors
+        return sized
     }
 
     private func restartTimer() {

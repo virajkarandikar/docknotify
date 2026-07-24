@@ -1,0 +1,13 @@
+# Swift Package Manager build output
+.build/
+.swiftpm/
+Package.resolved
+
+# Built / installed app bundle
+DockNotify.app/
+
+# Claude Code local settings
+.claude/
+
+# macOS
+.DS_Store

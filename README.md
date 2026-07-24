@@ -51,3 +51,7 @@ swift run
   in-app unread counts but don't set a Dock badge won't appear.
 - To launch at login, add `DockNotify.app` under
   System Settings › General › Login Items.
+
+## License
+
+[MIT](LICENSE) © 2026 Viraj Karandikar

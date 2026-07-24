@@ -145,21 +145,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// The DockNotify app icon, sized for the menu bar. Falls back to the app's
-    /// bundle icon, then to an SF Symbol bell if neither is available.
-    private static func menuBarIcon() -> NSImage? {
-        let base: NSImage?
-        if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns") {
-            base = NSImage(contentsOf: url)
-        } else {
-            base = NSApp.applicationIconImage
+    /// A monochrome *template* menu bar glyph: a filled bell with a notification
+    /// badge dot (matching the app icon). Being a template, macOS tints it
+    /// automatically for light/dark menu bars.
+    private static func menuBarIcon() -> NSImage {
+        let side: CGFloat = 18
+        let image = NSImage(size: NSSize(width: side, height: side))
+        image.lockFocus()
+
+        // Filled bell, centered (same glyph as the app icon).
+        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+        if let bell = NSImage(systemSymbolName: "bell.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(config) {
+            let bh: CGFloat = 13
+            let bw = bh * (bell.size.width / bell.size.height)
+            bell.draw(in: NSRect(x: (side - bw) / 2, y: (side - bh) / 2 - 1, width: bw, height: bh))
         }
-        guard let icon = base else {
-            return NSImage(systemSymbolName: "bell.badge", accessibilityDescription: "Dock Notifications")
-        }
-        let sized = icon.resized(to: NSSize(width: 18, height: 18))
-        sized.isTemplate = false   // keep the icon's own colors
-        return sized
+
+        // Notification badge at the upper right: punch a transparent ring so the
+        // dot reads as separate, then fill the dot.
+        let ctx = NSGraphicsContext.current
+        let dot = NSRect(x: side - 6.5, y: side - 6.5, width: 6, height: 6)
+        let ring = dot.insetBy(dx: -1.5, dy: -1.5)
+        ctx?.compositingOperation = .clear
+        NSBezierPath(ovalIn: ring).fill()
+        ctx?.compositingOperation = .sourceOver
+        NSColor.black.setFill()
+        NSBezierPath(ovalIn: dot).fill()
+
+        image.unlockFocus()
+        image.isTemplate = true
+        return image
     }
 
     private func restartTimer() {

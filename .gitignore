@@ -10,5 +10,9 @@ DockNotify.app/
 # Claude Code local settings
 .claude/
 
+# Icon build intermediates (source of truth: make-icon.swift; AppIcon.icns is committed)
+AppIcon.png
+AppIcon.iconset/
+
 # macOS
 .DS_Store

@@ -30,6 +30,10 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/DockNotify"
 cp Info.plist "$APP/Contents/Info.plist"
 
+# App icon (generate if missing).
+[ -f AppIcon.icns ] || ./make-icon.sh
+cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+
 echo "Code signing (identity: ${IDENTITY})…"
 codesign --force --deep --sign "$IDENTITY" "$APP"
 

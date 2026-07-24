@@ -1,5 +1,9 @@
 # DockNotify
 
+<p align="center">
+  <img src="docs/icon.png" width="160" alt="DockNotify app icon">
+</p>
+
 A macOS menu bar app that shows notification (badge) counts for the apps in your
 Dock — each with the app's icon alongside its count.
 

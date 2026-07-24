@@ -3,8 +3,9 @@
 .swiftpm/
 Package.resolved
 
-# Built / installed app bundle
+# Built / installed app bundle and distributable image
 DockNotify.app/
+*.dmg
 
 # Claude Code local settings
 .claude/

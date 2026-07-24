@@ -20,18 +20,10 @@ trap 'rm -rf "$STAGE"' EXIT
 cp -R "$APP" "$STAGE/$APP"
 ln -s /Applications "$STAGE/Applications"
 
-# Create a read-write image we can style, then compress it at the end.
-RW="$(mktemp -u).dmg"
-echo "Building disk image…"
-hdiutil create -volname "$VOLNAME" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$RW" >/dev/null
-
-MOUNT="/Volumes/$VOLNAME"
-hdiutil attach "$RW" -noautoopen >/dev/null
-
-# Arrange the Finder window. Best-effort: if Automation access is denied the
-# layout is skipped but the DMG is still valid. Guarded so it can't hang.
-echo "Arranging window layout (may ask for Finder automation access)…"
-osascript <<EOF >/dev/null 2>&1 &
+# Best-effort Finder layout (skipped if Automation access is denied). Guarded
+# so it can't hang the build.
+arrange_layout() {
+  osascript <<EOF >/dev/null 2>&1 &
 tell application "Finder"
   tell disk "$VOLNAME"
     open
@@ -50,19 +42,59 @@ tell application "Finder"
   end tell
 end tell
 EOF
-OSA_PID=$!
-( sleep 25; kill "$OSA_PID" 2>/dev/null ) &
-WATCHDOG=$!
-wait "$OSA_PID" 2>/dev/null || true
-kill "$WATCHDOG" 2>/dev/null || true
+  local osa=$!
+  ( sleep 25; kill "$osa" 2>/dev/null ) & local watchdog=$!
+  wait "$osa" 2>/dev/null || true
+  kill "$watchdog" 2>/dev/null || true
+}
 
-sync
-hdiutil detach "$MOUNT" >/dev/null 2>&1 || hdiutil detach "$MOUNT" -force >/dev/null 2>&1 || true
+# Build a styled DMG: read-write image -> lay out window -> compress. Returns
+# non-zero on any failure so the caller can fall back.
+build_styled() {
+  local rw dev
+  rw="$(mktemp -u).dmg"
+  hdiutil create -volname "$VOLNAME" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$rw" >/dev/null || return 1
 
-echo "Compressing…"
-rm -f "$DMG"
-hdiutil convert "$RW" -format UDZO -o "$DMG" >/dev/null
-rm -f "$RW"
+  # Attach and capture the device node so we can detach it reliably.
+  dev="$(hdiutil attach "$rw" -noautoopen | grep -E '^/dev/' | head -1 | awk '{print $1}')"
+  [ -n "$dev" ] || { rm -f "$rw"; return 1; }
+
+  arrange_layout
+  sync
+
+  # Detach by device node, with retries (the volume can stay busy briefly).
+  local i
+  for i in 1 2 3 4 5; do
+    hdiutil detach "$dev" >/dev/null 2>&1 && break
+    [ "$i" = 5 ] && hdiutil detach "$dev" -force >/dev/null 2>&1 || true
+    sleep 2
+  done
+
+  # Compress, retrying if the image is momentarily still in use.
+  rm -f "$DMG"
+  for i in 1 2 3 4 5; do
+    if hdiutil convert "$rw" -format UDZO -o "$DMG" >/dev/null 2>&1; then
+      rm -f "$rw"; return 0
+    fi
+    sleep 2
+  done
+  rm -f "$rw"; return 1
+}
+
+# Simple fallback: compressed image straight from the staging folder (no custom
+# window layout, but always works).
+build_simple() {
+  rm -f "$DMG"
+  hdiutil create -volname "$VOLNAME" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
+}
+
+echo "Building disk image…"
+if build_styled; then
+  echo "Created styled DMG."
+else
+  echo "Styled layout failed — falling back to a plain layout."
+  build_simple
+fi
 
 echo
 echo "Done: $(pwd)/$DMG"

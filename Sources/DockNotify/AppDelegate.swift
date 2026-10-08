@@ -130,7 +130,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var mainMenu: NSMenu?
     private lazy var preferences: PreferencesWindowController = {
         let controller = PreferencesWindowController()
-        controller.onChange = { [weak self] in self?.refresh() }
+        controller.onChange = { [weak self] in
+            self?.restartTimer()
+            self?.refresh()
+        }
         return controller
     }()
     /// True once we've shown the "needs permission" state, so we can detect the
@@ -307,7 +310,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let prefsItem = NSMenuItem(title: "Preferences…", action: #selector(showPreferences), keyEquivalent: ",")
         prefsItem.target = self
         menu.addItem(prefsItem)
-        menu.addItem(preferencesMenuItem(title: "Display"))
         let refreshItem = NSMenuItem(title: "Refresh Now", action: #selector(refresh), keyEquivalent: "r")
         refreshItem.target = self
         menu.addItem(refreshItem)
@@ -334,68 +336,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func showPreferences() {
         preferences.show()
-    }
-
-    // MARK: - Preferences submenu
-
-    private func preferencesMenuItem(title: String) -> NSMenuItem {
-        let prefs = NSMenu()
-
-        let showAll = NSMenuItem(title: "Always Show Added Apps",
-                                 action: #selector(toggleShowAll),
-                                 keyEquivalent: "")
-        showAll.target = self
-        showAll.state = Settings.showAllApps ? .on : .off
-        prefs.addItem(showAll)
-
-        prefs.addItem(.separator())
-        prefs.addItem(sectionHeader("Refresh Interval"))
-        for seconds in Settings.refreshChoices {
-            let title = seconds == 1 ? "1 second" : "\(Int(seconds)) seconds"
-            let item = NSMenuItem(title: title, action: #selector(setInterval(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = seconds
-            item.state = (seconds == Settings.refreshInterval) ? .on : .off
-            prefs.addItem(item)
-        }
-
-        prefs.addItem(.separator())
-        prefs.addItem(sectionHeader("Icon Size"))
-        for choice in Settings.iconChoices {
-            let item = NSMenuItem(title: choice.name, action: #selector(setIconSize(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = choice.size
-            item.state = (choice.size == Settings.iconSize) ? .on : .off
-            prefs.addItem(item)
-        }
-
-        let root = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        root.submenu = prefs
-        return root
-    }
-
-    private func sectionHeader(_ title: String) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        item.isEnabled = false
-        return item
-    }
-
-    @objc private func toggleShowAll() {
-        Settings.showAllApps.toggle()
-        refresh()
-    }
-
-    @objc private func setInterval(_ sender: NSMenuItem) {
-        guard let seconds = sender.representedObject as? Double else { return }
-        Settings.refreshInterval = seconds
-        restartTimer()
-        refresh()
-    }
-
-    @objc private func setIconSize(_ sender: NSMenuItem) {
-        guard let size = sender.representedObject as? Double else { return }
-        Settings.iconSize = size
-        refresh()
     }
 
     @objc private func openApp(_ sender: NSMenuItem) {

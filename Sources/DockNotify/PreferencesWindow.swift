@@ -19,13 +19,15 @@ final class PreferencesWindowController: NSWindowController, NSTableViewDataSour
                                     target: nil, action: nil)
     private let launchAtLogin = NSButton(checkboxWithTitle: "Start DockNotify at login",
                                          target: nil, action: nil)
+    private let intervalPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let iconSizePopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private var apps: [TrackedApp] = []
 
     /// Called after any change so the menu bar can update immediately.
     var onChange: (() -> Void)?
 
     convenience init() {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 360),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 440),
                               styleMask: [.titled, .closable],
                               backing: .buffered, defer: false)
         window.title = "DockNotify Preferences"
@@ -58,6 +60,16 @@ final class PreferencesWindowController: NSWindowController, NSTableViewDataSour
         removeButton.action = #selector(removeSelected)
         alwaysShow.target = self
         alwaysShow.action = #selector(toggleAlwaysShow)
+        for seconds in Settings.refreshChoices {
+            intervalPopup.addItem(withTitle: seconds == 1 ? "1 second" : "\(Int(seconds)) seconds")
+        }
+        intervalPopup.target = self
+        intervalPopup.action = #selector(intervalChanged)
+        for choice in Settings.iconChoices { iconSizePopup.addItem(withTitle: choice.name) }
+        iconSizePopup.target = self
+        iconSizePopup.action = #selector(iconSizeChanged)
+        let intervalRow = NSStackView(views: [NSTextField(labelWithString: "Refresh interval:"), intervalPopup])
+        let iconRow = NSStackView(views: [NSTextField(labelWithString: "Icon size:"), iconSizePopup])
         launchAtLogin.target = self
         launchAtLogin.action = #selector(toggleLaunchAtLogin)
         hideIcon.target = self
@@ -70,7 +82,7 @@ final class PreferencesWindowController: NSWindowController, NSTableViewDataSour
 
         let buttons = NSStackView(views: [addButton, removeButton])
         buttons.spacing = 8
-        let stack = NSStackView(views: [label, scroll, buttons, alwaysShow, hideIcon, launchAtLogin, hint])
+        let stack = NSStackView(views: [label, scroll, buttons, alwaysShow, hideIcon, launchAtLogin, intervalRow, iconRow, hint])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 10
@@ -97,6 +109,8 @@ final class PreferencesWindowController: NSWindowController, NSTableViewDataSour
         apps = Settings.trackedApps
         alwaysShow.state = Settings.showAllApps ? .on : .off
         hideIcon.state = Settings.hideMainIcon ? .on : .off
+        intervalPopup.selectItem(at: Settings.refreshChoices.firstIndex(of: Settings.refreshInterval) ?? 2)
+        iconSizePopup.selectItem(at: Settings.iconChoices.firstIndex { $0.size == Settings.iconSize } ?? 1)
         launchAtLogin.state = SMAppService.mainApp.status == .enabled ? .on : .off
         table.reloadData()
         removeButton.isEnabled = table.selectedRow >= 0
@@ -130,6 +144,20 @@ final class PreferencesWindowController: NSWindowController, NSTableViewDataSour
         }
         // Reflect what actually happened (e.g. registration can fail or need approval).
         launchAtLogin.state = SMAppService.mainApp.status == .enabled ? .on : .off
+    }
+
+    @objc private func intervalChanged() {
+        let i = intervalPopup.indexOfSelectedItem
+        guard Settings.refreshChoices.indices.contains(i) else { return }
+        Settings.refreshInterval = Settings.refreshChoices[i]
+        onChange?()
+    }
+
+    @objc private func iconSizeChanged() {
+        let i = iconSizePopup.indexOfSelectedItem
+        guard Settings.iconChoices.indices.contains(i) else { return }
+        Settings.iconSize = Settings.iconChoices[i].size
+        onChange?()
     }
 
     @objc private func toggleHideIcon() {

@@ -7,6 +7,10 @@ struct DockApp {
     let badge: String?
     let url: URL?
 
+    var bundleID: String? {
+        url.flatMap { Bundle(url: $0)?.bundleIdentifier }
+    }
+
     /// The app's icon, loaded from disk.
     var icon: NSImage? {
         guard let url = url else { return nil }
